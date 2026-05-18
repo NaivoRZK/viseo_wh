@@ -1,0 +1,4 @@
+adapters
+domain
+entrypoints
+service_layer

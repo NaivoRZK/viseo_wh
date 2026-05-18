@@ -1,0 +1,15 @@
+setup.py
+adapters/__init__.py
+adapters/orm.py
+adapters/repository.py
+domain/__init__.py
+domain/model.py
+entrypoints/__init__.py
+entrypoints/flask_app.py
+service_layer/__init__.py
+service_layer/services.py
+service_layer/unit_of_work.py
+viseo_wh.egg-info/PKG-INFO
+viseo_wh.egg-info/SOURCES.txt
+viseo_wh.egg-info/dependency_links.txt
+viseo_wh.egg-info/top_level.txt

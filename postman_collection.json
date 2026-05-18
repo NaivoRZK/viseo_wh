@@ -1,0 +1,360 @@
+{
+  "info": {
+    "name": "Viseo WH API",
+    "description": "API de gestion des dépôts et couloirs - Authentification par cookies HTTP-only",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:5000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "description": "Authentification et gestion de session",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"login\": \"user@example.com\",\n  \"password\": \"securePass123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/login",
+              "host": ["{{base_url}}"],
+              "path": ["login"]
+            },
+            "description": "Authentification par email/mot de passe Odoo. Les tokens sont positionnés dans des cookies HTTP-only (access_token 15min, refresh_token 7 jours)."
+          }
+        },
+        {
+          "name": "Login by PIN",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pin\": \"1234\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/login-pin",
+              "host": ["{{base_url}}"],
+              "path": ["login-pin"]
+            },
+            "description": "Authentification par code PIN employé Odoo."
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/refresh",
+              "host": ["{{base_url}}"],
+              "path": ["refresh"]
+            },
+            "description": "Rafraîchit la session à partir du cookie refresh_token. Les nouveaux tokens sont repositionnés dans les cookies."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{base_url}}/logout",
+              "host": ["{{base_url}}"],
+              "path": ["logout"]
+            },
+            "description": "Déconnexion - supprime les cookies access_token et refresh_token."
+          }
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/me",
+              "host": ["{{base_url}}"],
+              "path": ["me"]
+            },
+            "description": "Retourne l'utilisateur courant à partir du cookie access_token."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Dépôts",
+      "description": "CRUD des dépôts (depot.depot) - Tous les endpoints nécessitent un cookie access_token valide",
+      "item": [
+        {
+          "name": "Créer un dépôt",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"num_depot\": 101,\n  \"nom_depot\": \"Entrepôt A\",\n  \"contenu_depot\": \"Pièces détachées\",\n  \"usr\": \"jdoe\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/depots",
+              "host": ["{{base_url}}"],
+              "path": ["depots"]
+            }
+          },
+          "response": [
+            {
+              "name": "Succès (201)",
+              "code": 201,
+              "body": "{\n  \"num_depot\": 101,\n  \"nom_depot\": \"Entrepôt A\",\n  \"contenu_depot\": \"Pièces détachées\",\n  \"usr\": \"jdoe\"\n}"
+            },
+            {
+              "name": "Erreur validation (400)",
+              "code": 400,
+              "body": "{\n  \"error\": \"Le nom du dépôt ne peut pas être vide.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Lire un dépôt",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/depots/101",
+              "host": ["{{base_url}}"],
+              "path": ["depots", "101"]
+            }
+          },
+          "response": [
+            {
+              "name": "Succès (200)",
+              "code": 200,
+              "body": "{\n  \"num_depot\": 101,\n  \"nom_depot\": \"Entrepôt A\",\n  \"contenu_depot\": \"Pièces détachées\",\n  \"usr\": \"jdoe\"\n}"
+            },
+            {
+              "name": "Non trouvé (404)",
+              "code": 404,
+              "body": "{\n  \"error\": \"Dépôt numéro 999 introuvable.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Rechercher des dépôts",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/depots?nom=Entrepôt&usr=jdoe",
+              "host": ["{{base_url}}"],
+              "path": ["depots"],
+              "query": [
+                { "key": "nom", "value": "Entrepôt", "description": "Filtre ilike sur nom_depot" },
+                { "key": "usr", "value": "jdoe", "description": "Filtre exact sur usr" }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "Succès (200)",
+              "code": 200,
+              "body": "[\n  {\n    \"num_depot\": 101,\n    \"nom_depot\": \"Entrepôt A\",\n    \"contenu_depot\": \"Pièces détachées\",\n    \"usr\": \"jdoe\"\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Mettre à jour un dépôt",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom_depot\": \"Nouveau Nom\",\n  \"contenu_depot\": \"Nouveau contenu\",\n  \"usr\": \"newuser\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/depots/101",
+              "host": ["{{base_url}}"],
+              "path": ["depots", "101"]
+            },
+            "description": "Mise à jour partielle - seuls les champs fournis sont modifiés."
+          },
+          "response": [
+            {
+              "name": "Succès (200)",
+              "code": 200,
+              "body": "{\n  \"num_depot\": 101,\n  \"nom_depot\": \"Nouveau Nom\",\n  \"contenu_depot\": \"Nouveau contenu\",\n  \"usr\": \"newuser\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Supprimer un dépôt",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/depots/101",
+              "host": ["{{base_url}}"],
+              "path": ["depots", "101"]
+            }
+          },
+          "response": [
+            {
+              "name": "Succès (200)",
+              "code": 200,
+              "body": "{\n  \"message\": \"Dépôt supprimé avec succès.\"\n}"
+            },
+            {
+              "name": "Erreur (400)",
+              "code": 400,
+              "body": "{\n  \"error\": \"Impossible de supprimer le dépôt numéro 999.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Couloirs",
+      "description": "CRUD des couloirs (depot.couloir) - Tous les endpoints nécessitent un cookie access_token valide",
+      "item": [
+        {
+          "name": "Créer un couloir",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"num_couloir\": \"C01\",\n  \"nom_couloir\": \"A\",\n  \"id_depot\": 5,\n  \"num_depot\": \"100\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/couloirs",
+              "host": ["{{base_url}}"],
+              "path": ["couloirs"]
+            },
+            "description": "id_depot et num_depot sont optionnels."
+          },
+          "response": [
+            {
+              "name": "Succès (201)",
+              "code": 201,
+              "body": "{\n  \"num_couloir\": \"C01\",\n  \"nom_couloir\": \"A\",\n  \"id_depot\": 5,\n  \"num_depot\": \"100\"\n}"
+            },
+            {
+              "name": "Erreur validation (400)",
+              "code": 400,
+              "body": "{\n  \"error\": \"Le nom du couloir ne peut pas dépasser 5 caractères.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Lire un couloir",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/couloirs/C01",
+              "host": ["{{base_url}}"],
+              "path": ["couloirs", "C01"]
+            }
+          },
+          "response": [
+            {
+              "name": "Succès (200)",
+              "code": 200,
+              "body": "{\n  \"num_couloir\": \"C01\",\n  \"nom_couloir\": \"A\",\n  \"id_depot\": 5,\n  \"num_depot\": \"100\"\n}"
+            },
+            {
+              "name": "Non trouvé (404)",
+              "code": 404,
+              "body": "{\n  \"error\": \"Couloir 'XXX' introuvable.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Rechercher des couloirs",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/couloirs?num_couloir=C&nom_couloir=A&id_depot=5",
+              "host": ["{{base_url}}"],
+              "path": ["couloirs"],
+              "query": [
+                { "key": "num_couloir", "value": "C", "description": "Filtre ilike sur num_couloir" },
+                { "key": "nom_couloir", "value": "A", "description": "Filtre ilike sur nom_couloir" },
+                { "key": "id_depot", "value": "5", "description": "Filtre exact sur id_depot" }
+              ]
+            }
+          },
+          "response": [
+            {
+              "name": "Succès (200)",
+              "code": 200,
+              "body": "[\n  {\n    \"num_couloir\": \"C01\",\n    \"nom_couloir\": \"A\",\n    \"id_depot\": 5,\n    \"num_depot\": \"100\"\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Mettre à jour un couloir",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom_couloir\": \"B\",\n  \"id_depot\": 10,\n  \"num_depot\": \"200\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/couloirs/C01",
+              "host": ["{{base_url}}"],
+              "path": ["couloirs", "C01"]
+            },
+            "description": "Mise à jour partielle - seuls les champs fournis sont modifiés."
+          },
+          "response": [
+            {
+              "name": "Succès (200)",
+              "code": 200,
+              "body": "{\n  \"num_couloir\": \"C01\",\n  \"nom_couloir\": \"B\",\n  \"id_depot\": 10,\n  \"num_depot\": \"200\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Supprimer un couloir",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{base_url}}/couloirs/C01",
+              "host": ["{{base_url}}"],
+              "path": ["couloirs", "C01"]
+            }
+          },
+          "response": [
+            {
+              "name": "Succès (200)",
+              "code": 200,
+              "body": "{\n  \"message\": \"Couloir supprimé avec succès.\"\n}"
+            },
+            {
+              "name": "Erreur (400)",
+              "code": 400,
+              "body": "{\n  \"error\": \"Impossible de supprimer le couloir 'XXX'.\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

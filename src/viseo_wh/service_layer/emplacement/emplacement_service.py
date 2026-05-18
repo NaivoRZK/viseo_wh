@@ -1,0 +1,125 @@
+import logging
+import string
+import io
+import base64
+import qrcode
+from viseo_wh.domain import EmplacementDTO
+from viseo_wh.adapters import OdooRepository
+
+logger = logging.getLogger(__name__)
+
+
+def _generate_qr_base64(data: str) -> str:
+    qr = qrcode.make(data)
+    buffered = io.BytesIO()
+    qr.save(buffered, format="PNG")
+    return base64.b64encode(buffered.getvalue()).decode("utf-8")
+
+
+def create_emplacement(num_emplacement: str, num_rack_id: int,
+                       num_niveau: int, num_rangee: str,
+                       repo: OdooRepository) -> EmplacementDTO:
+    if not num_emplacement.strip():
+        raise Exception("Le numéro d'emplacement ne peut pas être vide.")
+    if num_niveau < 0:
+        raise Exception("Le niveau ne peut pas être négatif.")
+    if not num_rangee.strip() or len(num_rangee) != 1:
+        raise Exception("La rangée doit être un seul caractère.")
+
+    logger.info("Création emplacement: %s, rack=%s", num_emplacement, num_rack_id)
+    data = repo.create_emplacement(
+        num_emplacement=num_emplacement,
+        num_rack_id=num_rack_id,
+        num_niveau=num_niveau,
+        num_rangee=num_rangee,
+    )
+    if not data:
+        raise Exception("Erreur lors de la création de l'emplacement dans Odoo.")
+    logger.info("Emplacement créé: %s", num_emplacement)
+    return EmplacementDTO(**data)
+
+
+def get_emplacement(num_emplacement: str, repo: OdooRepository) -> EmplacementDTO:
+    data = repo.get_emplacement(num_emplacement=num_emplacement)
+    if not data:
+        raise Exception(f"Emplacement '{num_emplacement}' introuvable.")
+    return EmplacementDTO(**data)
+
+
+def search_emplacements(num_emplacement: str | None = None,
+                        num_rack_id: int | None = None,
+                        repo: OdooRepository = None) -> list[EmplacementDTO]:
+    results = repo.search_emplacements(num_emplacement=num_emplacement, num_rack_id=num_rack_id)
+    return [EmplacementDTO(**r) for r in results]
+
+
+def update_emplacement(num_emplacement: str,
+                       volume_occupe: float | None = None,
+                       volume_libre: float | None = None,
+                       charge_occupee: float | None = None,
+                       charge_libre: float | None = None,
+                       repo: OdooRepository = None) -> EmplacementDTO:
+    data = repo.update_emplacement(
+        num_emplacement=num_emplacement,
+        volume_occupe=volume_occupe,
+        volume_libre=volume_libre,
+        charge_occupee=charge_occupee,
+        charge_libre=charge_libre,
+    )
+    if not data:
+        raise Exception(f"Emplacement '{num_emplacement}' introuvable.")
+    return EmplacementDTO(**data)
+
+
+def delete_emplacement(num_emplacement: str, repo: OdooRepository) -> None:
+    success = repo.delete_emplacement(num_emplacement=num_emplacement)
+    if not success:
+        raise Exception(f"Impossible de supprimer l'emplacement '{num_emplacement}'.")
+
+
+def get_emplacements_by_rack(num_rack_id: int, repo: OdooRepository) -> list[EmplacementDTO]:
+    results = repo.get_emplacements_by_rack(num_rack_id=num_rack_id)
+    return [EmplacementDTO(**r) for r in results]
+
+
+def generate_emplacements_for_rack(num_rack: str, repo: OdooRepository) -> list[dict]:
+    rack_data = repo.get_rack(num_rack=num_rack)
+    if not rack_data:
+        raise Exception(f"Rack '{num_rack}' introuvable.")
+
+    rack_id = rack_data["id"] if "id" in rack_data else None
+    nb_rangee = rack_data.get("nb_rangee", 0)
+    nb_niveau = rack_data.get("nb_niveau", 0)
+    alphabet = list(string.ascii_uppercase)
+    created = []
+
+    for i in range(nb_rangee):
+        num_rangee = alphabet[i]
+        for j in range(nb_niveau):
+            num_niveau = j
+            num_emplacement = f"{num_rack.upper()}{num_rangee}{num_niveau}"
+
+            emp = repo.create_emplacement(
+                num_emplacement=num_emplacement,
+                num_rack_id=rack_id,
+                num_niveau=num_niveau,
+                num_rangee=num_rangee,
+            )
+            if emp:
+                qr_b64 = _generate_qr_base64(num_emplacement)
+                created.append({
+                    "num_emplacement": num_emplacement,
+                    "qr_code_base64": qr_b64,
+                })
+
+    logger.info("%d emplacements générés pour le rack %s", len(created), num_rack)
+    return created
+
+
+def update_emplacement_properties(num_emplacement: str, repo: OdooRepository) -> dict:
+    result = repo.update_emplacement_properties(num_emplacement=num_emplacement)
+    if not result:
+        raise Exception(f"Impossible de mettre à jour les propriétés de '{num_emplacement}'.")
+    if "error" in result:
+        raise Exception(result["error"])
+    return result

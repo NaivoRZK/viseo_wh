@@ -186,6 +186,58 @@ class TestGenerateEmplacementsForRack:
         with pytest.raises(Exception, match="introuvable"):
             generate_emplacements_for_rack(num_rack="XXX", repo=mock_repo)
 
+    def test_rack_without_id_raises_exception(self):
+        mock_repo = MagicMock()
+        mock_repo.get_rack.return_value = {
+            "num_rack": "R01", "nb_rangee": 2, "nb_niveau": 3,
+        }
+
+        with pytest.raises(Exception, match="ID Odoo du rack"):
+            generate_emplacements_for_rack(num_rack="R01", repo=mock_repo)
+        mock_repo.create_emplacement.assert_not_called()
+
+    def test_rack_with_zero_dimensions_raises_exception(self):
+        mock_repo = MagicMock()
+        mock_repo.get_rack.return_value = {
+            "id": 5, "nb_rangee": 0, "nb_niveau": 3,
+        }
+
+        with pytest.raises(Exception, match="configuration invalide"):
+            generate_emplacements_for_rack(num_rack="R01", repo=mock_repo)
+        mock_repo.create_emplacement.assert_not_called()
+
+    def test_generation_when_all_create_fail_raises_exception(self):
+        mock_repo = MagicMock()
+        mock_repo.get_rack.return_value = {
+            "id": 5, "nb_rangee": 2, "nb_niveau": 2,
+            "num_rack": "R01",
+        }
+        mock_repo.create_emplacement.return_value = None
+
+        with pytest.raises(Exception, match="Aucun emplacement"):
+            generate_emplacements_for_rack(num_rack="R01", repo=mock_repo)
+
+    @patch("viseo_wh.service_layer.emplacement.emplacement_service._generate_qr_base64")
+    def test_partial_creation_logs_errors_and_continues(self, mock_qr):
+        mock_qr.return_value = "qr"
+        mock_repo = MagicMock()
+        mock_repo.get_rack.return_value = {
+            "id": 5, "nb_rangee": 2, "nb_niveau": 2,
+            "num_rack": "R01",
+        }
+        mock_repo.create_emplacement.side_effect = [
+            {**BASE_EMP, "num_emplacement": "R01A0"},
+            None,
+            {**BASE_EMP, "num_emplacement": "R01B0"},
+            None,
+        ]
+
+        results = generate_emplacements_for_rack(num_rack="R01", repo=mock_repo)
+
+        assert len(results) == 2
+        assert results[0]["num_emplacement"] == "R01A0"
+        assert results[1]["num_emplacement"] == "R01B0"
+
 
 class TestUpdateEmplacementProperties:
     def test_success(self):

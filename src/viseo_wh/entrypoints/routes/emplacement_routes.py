@@ -52,7 +52,14 @@ def create_emplacement_routes(app, repo):
     @login_required
     def emplacement_search():
         num_emplacement = request.args.get("num_emplacement")
+        num_rack = request.args.get("num_rack")
         num_rack_id = request.args.get("num_rack_id", type=int)
+
+        if num_rack and not num_rack_id:
+            rack_data = repo.get_rack(num_rack=num_rack)
+            if rack_data:
+                num_rack_id = rack_data.get("id")
+
         try:
             results = search_emplacements(
                 num_emplacement=num_emplacement,

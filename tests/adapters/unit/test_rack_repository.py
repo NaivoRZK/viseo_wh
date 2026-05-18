@@ -102,6 +102,7 @@ class TestGetRack:
 
         mock_models = MagicMock()
         mock_models.execute_kw.return_value = [{
+            "id": 42,
             "num_rack": "R01",
             "num_couloir": [5, "Couloir A"],
             "num_rack_dans_couloir": 1,
@@ -124,6 +125,7 @@ class TestGetRack:
         assert result is not None
         assert result["num_rack"] == "R01"
         assert result["num_couloir"] == 5
+        assert result["id"] == 42
 
         call = mock_models.execute_kw.call_args_list[0]
         assert call[0][3] == "depot.rack"

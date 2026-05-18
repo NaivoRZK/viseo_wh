@@ -1,7 +1,10 @@
+import logging
 import xmlrpc.client
 import os
 from dotenv import load_dotenv
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 class OdooRepository:
     def __init__(self, url=None, db=None):
@@ -545,6 +548,7 @@ class OdooRepository:
                 [[("num_rack", "=", num_rack)]],
                 {
                     "fields": [
+                        "id",
                         "num_rack", "num_couloir", "num_rack_dans_couloir",
                         "nb_rangee", "nb_niveau", "charge_max",
                         "hauteur_case", "largeur_case", "profondeur_case",
@@ -695,6 +699,7 @@ class OdooRepository:
     def _format_rack(self, raw: dict) -> dict:
         num_couloir_val = raw.get("num_couloir")
         return {
+            "id": raw.get("id"),
             "num_rack": raw["num_rack"],
             "num_couloir": num_couloir_val[0] if isinstance(num_couloir_val, (list, tuple)) else num_couloir_val,
             "num_rack_dans_couloir": raw.get("num_rack_dans_couloir", 0),
@@ -733,7 +738,9 @@ class OdooRepository:
             )
 
             return self._get_emplacement_by_id(emp_id, uid, admin_pwd)
-        except Exception:
+        except Exception as ex:
+            logger.error("Erreur création emplacement '%s' (rack_id=%s): %s",
+                         num_emplacement, num_rack_id, ex)
             return None
 
     def get_emplacement(self, num_emplacement: str) -> dict | None:

@@ -87,11 +87,18 @@ def generate_emplacements_for_rack(num_rack: str, repo: OdooRepository) -> list[
     if not rack_data:
         raise Exception(f"Rack '{num_rack}' introuvable.")
 
-    rack_id = rack_data["id"] if "id" in rack_data else None
+    rack_id = rack_data.get("id")
+    if not rack_id:
+        raise Exception(f"Impossible de récupérer l'ID Odoo du rack '{num_rack}'.")
+
     nb_rangee = rack_data.get("nb_rangee", 0)
     nb_niveau = rack_data.get("nb_niveau", 0)
+    if nb_rangee <= 0 or nb_niveau <= 0:
+        raise Exception(f"Le rack '{num_rack}' a une configuration invalide (rangees={nb_rangee}, niveaux={nb_niveau}).")
+
     alphabet = list(string.ascii_uppercase)
     created = []
+    errors = []
 
     for i in range(nb_rangee):
         num_rangee = alphabet[i]
@@ -111,8 +118,17 @@ def generate_emplacements_for_rack(num_rack: str, repo: OdooRepository) -> list[
                     "num_emplacement": num_emplacement,
                     "qr_code_base64": qr_b64,
                 })
+            else:
+                errors.append(num_emplacement)
+                logger.error("Échec de création de l'emplacement %s pour le rack %s", num_emplacement, num_rack)
 
-    logger.info("%d emplacements générés pour le rack %s", len(created), num_rack)
+    logger.info("%d emplacements générés sur %d pour le rack %s", len(created), nb_rangee * nb_niveau, num_rack)
+    if errors:
+        logger.warning("Échec de création pour %d emplacement(s): %s", len(errors), errors)
+
+    if not created:
+        raise Exception(f"Aucun emplacement n'a pu être créé pour le rack '{num_rack}'.")
+
     return created
 
 

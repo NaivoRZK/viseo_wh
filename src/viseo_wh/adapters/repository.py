@@ -895,3 +895,288 @@ class OdooRepository:
             "charge_occupee": raw.get("charge_occupee", 0.0),
             "charge_libre": raw.get("charge_libre", 0.0),
         }
+
+    # ──────────────────────────────
+    # Product / Barcode API
+    # ──────────────────────────────
+
+    _PROD_TMPL_FIELDS = ["id", "name", "default_code", "barcode"]
+    _PROD_PRODUCT_FIELDS = ["id", "name", "default_code", "barcode", "product_tmpl_id"]
+    _BARCODE_FIELDS = ["id", "product_id", "barcode"]
+
+    def find_product_by_ref(self, ref: str) -> dict | None:
+        try:
+            uid = self._get_admin_uid()
+            admin_pwd = self._admin_pwd
+            raw = self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.product", "search_read",
+                [[("default_code", "=", ref)]],
+                {"fields": self._PROD_PRODUCT_FIELDS, "limit": 1},
+            )
+            if raw:
+                r = raw[0]
+                tmpl_val = r.get("product_tmpl_id")
+                return {
+                    "id": r["id"],
+                    "name": r.get("name", ""),
+                    "default_code": r.get("default_code"),
+                    "barcode": r.get("barcode"),
+                    "product_tmpl_id": tmpl_val[0] if isinstance(tmpl_val, (list, tuple)) else tmpl_val,
+                    "model": "product",
+                }
+            raw = self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.template", "search_read",
+                [[("default_code", "=", ref)]],
+                {"fields": self._PROD_TMPL_FIELDS, "limit": 1},
+            )
+            if raw:
+                return self._format_product_tmpl(raw[0])
+        except Exception:
+            pass
+        return None
+
+    def search_product_templates(self, query: str | None = None) -> list[dict]:
+        try:
+            uid = self._get_admin_uid()
+            admin_pwd = self._admin_pwd
+            domain = []
+            if query:
+                domain = [
+                    "|", "|",
+                    ("name", "ilike", query),
+                    ("default_code", "ilike", query),
+                    ("barcode", "ilike", query),
+                ]
+            raw = self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.template", "search_read",
+                [domain],
+                {"fields": self._PROD_TMPL_FIELDS, "limit": 50},
+            )
+            return [self._format_product_tmpl(r) for r in raw]
+        except Exception:
+            return []
+
+    def _format_product_tmpl(self, raw: dict) -> dict:
+        return {
+            "id": raw["id"],
+            "name": raw.get("name", ""),
+            "default_code": raw.get("default_code"),
+            "barcode": raw.get("barcode"),
+            "model": "template",
+        }
+
+    def get_product_template(self, id: int) -> dict | None:
+        try:
+            uid = self._get_admin_uid()
+            admin_pwd = self._admin_pwd
+            raw = self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.template", "read",
+                [[id]],
+                {"fields": self._PROD_TMPL_FIELDS},
+            )
+            if not raw:
+                return None
+            return self._format_product_tmpl(raw[0])
+        except Exception:
+            return None
+
+    def get_product_product(self, id: int) -> dict | None:
+        try:
+            uid = self._get_admin_uid()
+            admin_pwd = self._admin_pwd
+            raw = self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.product", "read",
+                [[id]],
+                {"fields": self._PROD_PRODUCT_FIELDS},
+            )
+            if not raw:
+                return None
+            r = raw[0]
+            tmpl_val = r.get("product_tmpl_id")
+            return {
+                "id": r["id"],
+                "name": r.get("name", ""),
+                "default_code": r.get("default_code"),
+                "barcode": r.get("barcode"),
+                "product_tmpl_id": tmpl_val[0] if isinstance(tmpl_val, (list, tuple)) else tmpl_val,
+                "model": "product",
+            }
+        except Exception:
+            return None
+
+    def search_product_products(self, query: str | None = None) -> list[dict]:
+        try:
+            uid = self._get_admin_uid()
+            admin_pwd = self._admin_pwd
+            domain = []
+            if query:
+                domain = [
+                    "|", "|",
+                    ("name", "ilike", query),
+                    ("default_code", "ilike", query),
+                    ("barcode", "ilike", query),
+                ]
+            raw = self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.product", "search_read",
+                [domain],
+                {"fields": self._PROD_PRODUCT_FIELDS, "limit": 50},
+            )
+            results = []
+            for r in raw:
+                tmpl_val = r.get("product_tmpl_id")
+                results.append({
+                    "id": r["id"],
+                    "name": r.get("name", ""),
+                    "default_code": r.get("default_code"),
+                    "barcode": r.get("barcode"),
+                    "product_tmpl_id": tmpl_val[0] if isinstance(tmpl_val, (list, tuple)) else tmpl_val,
+                    "model": "product",
+                })
+            return results
+        except Exception:
+            return []
+
+    def get_product_by_barcode(self, barcode: str) -> dict | None:
+        try:
+            uid = self._get_admin_uid()
+            admin_pwd = self._admin_pwd
+            raw = self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.product", "search_read",
+                [[("barcode", "=", barcode)]],
+                {"fields": self._PROD_PRODUCT_FIELDS, "limit": 1},
+            )
+            if raw:
+                r = raw[0]
+                tmpl_val = r.get("product_tmpl_id")
+                return {
+                    "id": r["id"],
+                    "name": r.get("name", ""),
+                    "default_code": r.get("default_code"),
+                    "barcode": r.get("barcode"),
+                    "product_tmpl_id": tmpl_val[0] if isinstance(tmpl_val, (list, tuple)) else tmpl_val,
+                    "model": "product",
+                }
+        except Exception:
+            pass
+        try:
+            uid = self._get_admin_uid()
+            admin_pwd = self._admin_pwd
+            raw = self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.template", "search_read",
+                [[("barcode", "=", barcode)]],
+                {"fields": self._PROD_TMPL_FIELDS, "limit": 1},
+            )
+            if raw:
+                return self._format_product_tmpl(raw[0])
+        except Exception:
+            pass
+        return None
+
+    def get_barcodes_for_product(self, product_id: int) -> list[dict]:
+        try:
+            uid = self._get_admin_uid()
+            admin_pwd = self._admin_pwd
+            raw = self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.barcode", "search_read",
+                [[("product_id", "=", product_id)]],
+                {"fields": self._BARCODE_FIELDS},
+            )
+            results = []
+            for r in raw:
+                prod_val = r.get("product_id")
+                results.append({
+                    "id": r["id"],
+                    "product_id": prod_val[0] if isinstance(prod_val, (list, tuple)) else prod_val,
+                    "barcode": r.get("barcode"),
+                })
+            return results
+        except Exception:
+            return []
+
+    def create_barcode(self, product_id: int, barcode: str) -> dict | None:
+        try:
+            uid = self._get_admin_uid()
+            admin_pwd = self._admin_pwd
+            barcode_id = self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.barcode", "create",
+                [{"product_id": product_id, "barcode": barcode}],
+            )
+            raw = self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.barcode", "read",
+                [[barcode_id]],
+                {"fields": self._BARCODE_FIELDS},
+            )
+            if not raw:
+                return None
+            r = raw[0]
+            prod_val = r.get("product_id")
+            return {
+                "id": r["id"],
+                "product_id": prod_val[0] if isinstance(prod_val, (list, tuple)) else prod_val,
+                "barcode": r.get("barcode"),
+            }
+        except Exception:
+            return None
+
+    def get_template_variants(self, template_id: int) -> list[dict]:
+        try:
+            uid = self._get_admin_uid()
+            admin_pwd = self._admin_pwd
+            raw = self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.product", "search_read",
+                [[("product_tmpl_id", "=", template_id)]],
+                {"fields": self._PROD_PRODUCT_FIELDS},
+            )
+            results = []
+            for r in raw:
+                tmpl_val = r.get("product_tmpl_id")
+                results.append({
+                    "id": r["id"],
+                    "name": r.get("name", ""),
+                    "default_code": r.get("default_code"),
+                    "barcode": r.get("barcode"),
+                    "product_tmpl_id": tmpl_val[0] if isinstance(tmpl_val, (list, tuple)) else tmpl_val,
+                    "model": "product",
+                })
+            return results
+        except Exception:
+            return []
+
+    def set_product_barcode(self, product_id: int, barcode: str, model: str = "product") -> bool:
+        try:
+            uid = self._get_admin_uid()
+            admin_pwd = self._admin_pwd
+            odoo_model = "product.product" if model == "product" else "product.template"
+            self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                odoo_model, "write",
+                [[product_id], {"barcode": barcode}],
+            )
+            return True
+        except Exception:
+            return False
+
+    def delete_barcode(self, barcode_id: int) -> bool:
+        try:
+            uid = self._get_admin_uid()
+            admin_pwd = self._admin_pwd
+            self.models.execute_kw(
+                self.db, uid, admin_pwd,
+                "product.barcode", "unlink",
+                [[barcode_id]],
+            )
+            return True
+        except Exception:
+            return False

@@ -132,6 +132,89 @@ def generate_emplacements_for_rack(num_rack: str, repo: OdooRepository) -> list[
     return created
 
 
+def _generate_qr_image(data: str) -> bytes:
+    qr = qrcode.make(data)
+    buffered = io.BytesIO()
+    qr.save(buffered, format="PNG")
+    buffered.seek(0)
+    return buffered.read()
+
+
+def _build_qrcode_pdf(labels: list[dict]) -> bytes:
+    from fpdf import FPDF
+
+    if not labels:
+        raise Exception("Aucun QR code à générer.")
+
+    _LABEL_W = 30
+    _LABEL_H = 40
+    _COLS = 6
+    _ROWS = 6
+    _MARGIN = 15
+
+    pdf = FPDF(orientation="P", unit="mm", format="A4")
+    pdf.set_auto_page_break(auto=False)
+    pdf.add_page()
+
+    for i, label in enumerate(labels):
+        col = i % _COLS
+        row = (i % (_COLS * _ROWS)) // _COLS
+        x = _MARGIN + col * _LABEL_W
+        y = _MARGIN + row * _LABEL_H
+
+        if i > 0 and i % (_COLS * _ROWS) == 0:
+            pdf.add_page()
+            col = 0
+            row = 0
+            x = _MARGIN
+            y = _MARGIN
+
+        img_data = io.BytesIO(label["qr_image"])
+        pdf.image(img_data, x=x + 2.5, y=y + 3, w=25, h=25)
+
+        pdf.set_xy(x, y + 30)
+        pdf.set_font("Helvetica", "B", 8)
+        pdf.cell(_LABEL_W, 8, label["emplacement"], align="C")
+
+        pdf.rect(x, y, _LABEL_W, _LABEL_H)
+
+    return bytes(pdf.output())
+
+
+def generate_emplacement_qrcode_pdf(nom_dept: str, couloir: str, rack: str, repo: OdooRepository) -> bytes:
+    rack_data = repo.get_rack(num_rack=rack)
+    if not rack_data:
+        raise Exception(f"Rack '{rack}' introuvable.")
+
+    nb_rangee = rack_data.get("nb_rangee", 0)
+    nb_niveau = rack_data.get("nb_niveau", 0)
+    if nb_rangee <= 0 or nb_niveau <= 0:
+        raise Exception(f"Le rack '{rack}' a une configuration invalide (rangees={nb_rangee}, niveaux={nb_niveau}).")
+
+    alphabet = list(string.ascii_uppercase)
+    labels = []
+
+    for i in range(nb_rangee):
+        num_rangee = alphabet[i]
+        for j in range(nb_niveau):
+            num_emplacement = f"{rack.upper()}{num_rangee}{j}"
+            qr_data = num_emplacement
+            qr_img = _generate_qr_image(qr_data)
+            labels.append({
+                "qr_image": qr_img,
+                "emplacement": num_emplacement,
+                "dept": nom_dept,
+                "couloir": couloir,
+                "rangee": num_rangee,
+                "niveau": j,
+            })
+
+    if not labels:
+        raise Exception(f"Aucun emplacement à générer pour le rack '{rack}'.")
+
+    return _build_qrcode_pdf(labels)
+
+
 def update_emplacement_properties(num_emplacement: str, repo: OdooRepository) -> dict:
     result = repo.update_emplacement_properties(num_emplacement=num_emplacement)
     if not result:

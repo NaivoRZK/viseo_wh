@@ -14,6 +14,7 @@ from viseo_wh.entrypoints.routes import (
     create_couloir_routes,
     create_rack_routes,
     create_emplacement_routes,
+    create_product_routes,
 )
 
 load_dotenv()
@@ -40,6 +41,7 @@ def create_app(repo=None):
     create_couloir_routes(app, repo)
     create_rack_routes(app, repo)
     create_emplacement_routes(app, repo)
+    create_product_routes(app, repo)
 
     CORS(app, supports_credentials=True, origins=ALLOWED_ORIGINS)
 

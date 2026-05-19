@@ -5,6 +5,7 @@ from viseo_wh.service_layer.emplacement import (
     update_emplacement, delete_emplacement,
     get_emplacements_by_rack, generate_emplacements_for_rack,
     update_emplacement_properties,
+    generate_emplacement_qrcode_pdf,
 )
 from viseo_wh.domain import EmplacementDTO
 
@@ -258,6 +259,73 @@ class TestUpdateEmplacementProperties:
     def test_error_in_result(self):
         mock_repo = MagicMock()
         mock_repo.update_emplacement_properties.return_value = {"error": "Capacité dépassée"}
-
         with pytest.raises(Exception, match="Capacité dépassée"):
             update_emplacement_properties(num_emplacement="R01A0", repo=mock_repo)
+
+
+class TestGenerateEmplacementQRCodePDF:
+    @patch("viseo_wh.service_layer.emplacement.emplacement_service._generate_qr_image")
+    @patch("viseo_wh.service_layer.emplacement.emplacement_service._build_qrcode_pdf")
+    def test_successful_generation(self, mock_build, mock_qr_img):
+        mock_qr_img.return_value = b"fake_png_bytes"
+        mock_build.return_value = b"%PDF-mock"
+
+        mock_repo = MagicMock()
+        mock_repo.get_rack.return_value = {
+            "id": 5, "nb_rangee": 2, "nb_niveau": 3, "num_rack": "R01",
+        }
+
+        result = generate_emplacement_qrcode_pdf(
+            nom_dept="DepotA", couloir="C01", rack="R01", repo=mock_repo,
+        )
+
+        assert result == b"%PDF-mock"
+        mock_repo.get_rack.assert_called_once_with(num_rack="R01")
+        assert mock_qr_img.call_count == 6
+        mock_build.assert_called_once()
+
+        labels = mock_build.call_args[0][0]
+        assert len(labels) == 6
+        assert labels[0]["emplacement"] == "R01A0"
+        assert labels[0]["dept"] == "DepotA"
+        assert labels[0]["couloir"] == "C01"
+        assert labels[0]["rangee"] == "A"
+        assert labels[0]["niveau"] == 0
+        assert labels[5]["emplacement"] == "R01B2"
+
+    def test_rack_not_found_raises_exception(self):
+        mock_repo = MagicMock()
+        mock_repo.get_rack.return_value = None
+
+        with pytest.raises(Exception, match="introuvable"):
+            generate_emplacement_qrcode_pdf(
+                nom_dept="D1", couloir="C1", rack="XXX", repo=mock_repo,
+            )
+
+    def test_invalid_rack_config_raises_exception(self):
+        mock_repo = MagicMock()
+        mock_repo.get_rack.return_value = {
+            "id": 5, "nb_rangee": 0, "nb_niveau": 3, "num_rack": "R01",
+        }
+
+        with pytest.raises(Exception, match="configuration invalide"):
+            generate_emplacement_qrcode_pdf(
+                nom_dept="D1", couloir="C1", rack="R01", repo=mock_repo,
+            )
+
+    @patch("viseo_wh.service_layer.emplacement.emplacement_service._generate_qr_image")
+    def test_qr_data_format(self, mock_qr_img):
+        mock_qr_img.return_value = b"png"
+        mock_repo = MagicMock()
+        mock_repo.get_rack.return_value = {
+            "id": 1, "nb_rangee": 1, "nb_niveau": 1, "num_rack": "Z01",
+        }
+
+        with patch(
+            "viseo_wh.service_layer.emplacement.emplacement_service._build_qrcode_pdf",
+            return_value=b"%PDF",
+        ) as mock_build:
+            generate_emplacement_qrcode_pdf(
+                nom_dept="DeptX", couloir="Aisle2", rack="Z01", repo=mock_repo,
+            )
+            mock_qr_img.assert_called_once_with("Z01A0")

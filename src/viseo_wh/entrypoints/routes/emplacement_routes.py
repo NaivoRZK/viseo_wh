@@ -114,6 +114,32 @@ def create_emplacement_routes(app, repo):
         except Exception as ex:
             return jsonify({"error": str(ex)}), 400
 
+    @app.route('/emplacements/qrcode-pdf', methods=['POST'])
+    @login_required
+    def emplacement_qrcode_pdf():
+        from flask import send_file
+        import io
+        from viseo_wh.service_layer.emplacement import generate_emplacement_qrcode_pdf as _gen_qr_pdf
+
+        data = request.json or {}
+        nom_dept = data.get("nom_dept", "")
+        couloir = data.get("couloir", "")
+        rack = data.get("rack", "")
+
+        if not nom_dept or not couloir or not rack:
+            return jsonify({"error": "Les champs 'nom_dept', 'couloir' et 'rack' sont requis."}), 400
+
+        try:
+            pdf_bytes = _gen_qr_pdf(nom_dept=nom_dept, couloir=couloir, rack=rack, repo=repo)
+        except Exception as ex:
+            return jsonify({"error": str(ex)}), 400
+
+        return send_file(
+            io.BytesIO(pdf_bytes),
+            mimetype="application/pdf",
+            as_attachment=False,
+        )
+
     @app.route('/emplacements/<num_emplacement>/properties', methods=['POST'])
     @login_required
     def emplacement_update_properties(num_emplacement):

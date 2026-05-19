@@ -8,3 +8,4 @@ from .depot_routes import create_depot_routes
 from .couloir_routes import create_couloir_routes
 from .rack_routes import create_rack_routes
 from .emplacement_routes import create_emplacement_routes
+from .product_routes import create_product_routes
